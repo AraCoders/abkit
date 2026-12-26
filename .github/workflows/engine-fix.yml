@@ -1,0 +1,50 @@
+name: Build engine fix
+
+on:
+  push:
+    branches: [ci/engine-fix-arm64]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 1500M
+    steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Source
+            Tools
+            WebKitBuild
+            WebKitLibraries
+            docs
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: darwin-arm64-${{ github.sha }}
+          restore-keys: darwin-arm64-
+      - name: Build darwin-arm64
+        run: WebKitBuild/darwin/build-engine.sh darwin-arm64 "$GITHUB_WORKSPACE/dist/abkit"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .ccache
+          key: darwin-arm64-${{ github.sha }}
+      - name: Archive engine
+        run: tar -C dist -czf engine-darwin-arm64.tar.gz abkit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-darwin-arm64
+          path: engine-darwin-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 7
